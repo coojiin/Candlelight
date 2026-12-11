@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>燭願 · Wishlight</title>
+<style>
+body{margin:0;background:black;color:#f4d7a1;font:14px -apple-system,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+footer{position:fixed;bottom:calc(8% + env(safe-area-inset-bottom));width:100%;text-align:center;transition:opacity .8s;pointer-events:none}
+button{font:inherit;letter-spacing:.16em;background:linear-gradient(#21170f,#0c0805);color:inherit;border:1px solid #805933;padding:14px 25px;border-radius:40px;display:inline-flex;align-items:center;gap:11px;pointer-events:auto;cursor:pointer}
+svg{width:17px;height:19px}
+p{font-size:12px;color:#ba9d7b;letter-spacing:.12em;margin:16px 0 0}
+.hide{opacity:0}.hide button{pointer-events:none}
+</style>
+<canvas aria-label="生日燭火，長按可吹熄，熄滅後輕點重新點燃"></canvas>
+<footer aria-live="polite"><button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg><span>開啟麥克風</span></button><p>許個願，對著手機吹氣</p></footer>
+<script>
+const $=s=>document.querySelector(s),canvas=$('canvas'),c=canvas.getContext('2d'),foot=$('footer'),btn=$('button')
+const clamp=x=>Math.min(1,Math.max(0,x)),rand=()=>Math.random()*2-1
+let w,h,scale
+function resize(){
+ w=canvas.clientWidth;h=canvas.clientHeight
+ const d=Math.min(devicePixelRatio,3)
+ canvas.width=w*d;canvas.height=h*d
+ scale=Math.min(1.36,w/390,h/630)
+ c.setTransform(d*scale,0,0,d*scale,w*d/2,h*d*.535)
+}
+resize();addEventListener('resize',resize)
+function glow(x,y,r,color,aspect=1){
+ c.save();c.translate(x,y);c.scale(1,aspect)
+ let g=c.createRadialGradient(0,0,0,0,0,r)
+ g.addColorStop(0,color);g.addColorStop(1,'transparent')
+ c.fillStyle=g;c.fillRect(-r,-r,r*2,r*2);c.restore()
+}
+function gradient(x,y,X,Y,colors){
+ let g=c.createLinearGradient(x,y,X,Y)
+ colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g
+}
+function oval(x,y,a,b,color){
+ c.fillStyle=color;c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);c.fill()
+}
+// Cache the irregular metallic surface at Retina resolution.
+const wax=document.createElement('canvas');wax.width=240;wax.height=600
+function castWax(c){
+ c.scale(3,3);c.translate(40,16)
+ c.fillStyle=gradient(-32,0,32,0,['#492402','#c48222','#ffdc79','#edac36','#b67215','#91500a','#c68621','#ffce5b','#96510a','#371600'])
+ c.fillRect(-32,0,64,185)
+ for(let i=0;i<19000;i++){
+  c.fillStyle=i%2?'#fff9cb30':'#6c330039';c.fillRect(rand()*32,Math.random()*178,Math.random()*.95,Math.random()*1.3)
+ }
+ c.fillStyle=gradient(0,0,0,166,['#0e060000','#13060083','#050100ce','#000000f2','#000'])
+ c.fillRect(-33,0,66,185)
+}
+castWax(wax.getContext('2d'))
+function candle(power){
+ c.save();c.globalAlpha=.055+.945*power
+ c.drawImage(wax,-40,1,80,200)
+ oval(0,17,32,9,gradient(0,8,0,26,['#ffc456','#fff6b1','#f9b339','#ffdf78']))
+ oval(0,16,27,7,gradient(0,9,0,23,['#d7891c','#fff192','#fff9bd','#f9bf4f']))
+ oval(0,16,14,3.5,'#dc891d');oval(1,16,12,2.8,'#ffdc6f')
+ oval(-6,17,4,.6,'#fffbd5')
+ c.restore()
+}
+function wick(heat){
+ c.lineCap='round';c.strokeStyle=gradient(0,16,0,-13,['#63320c','#160e0d','#241616','#7e2410']);c.lineWidth=3.4
+ c.beginPath();c.moveTo(0,16);c.bezierCurveTo(-2,5,3,-6,-3,-14);c.stroke()
+ c.save();c.globalAlpha=heat;glow(-3,-13,9,'#ff5300');oval(-3,-14,1.7,2.6,'#ffbc39');c.restore()
+}
+// Smooth random acceleration and delayed motion along the plume.
+let sway=0,v=0,flutter=0,wind=0,lean=0,lit=true,out=0,last=0,birth=-2
+function flame(t,dt){
+ v+=(rand()*310*Math.sqrt(dt)-sway*49*dt);v*=Math.exp(-8*dt);sway+=v*dt
+ flutter+=(rand()-flutter)*(1-Math.exp(-dt*14))
+ lean+=(wind*(51+rand()*32)-lean)*(1-Math.exp(-dt*12))
+ const age=t-out,fade=lit?clamp((t-birth)*3.8):clamp(1-age*5.5)
+ const power=fade*(.945+flutter*.055-wind*.18)
+ const bend=sway+flutter*6+lean+(lit?0:40*(1-fade))
+ const H=(132+flutter*14+sway*.5)*(1-wind*.31)*fade
+ c.save();c.globalAlpha=power
+ glow(bend*.35,-52,275,'#6c250088',1.17)
+ glow(bend*.33,-47,144,'#f85e004f',1.35)
+ glow(bend*.27,-40,69,'#ff8b0077',1.6)
+ glow(0,8,55,'#ffb12869')
+ c.restore();candle(power)
+ if(H>1){
+  c.save();c.globalAlpha=fade
+  const center=u=>bend*u**1.7+Math.sin(u*6+t*3)*u*(1-u)*(7+wind*32)
+  function plume(width,top,base,paint){
+   c.beginPath()
+   for(let side of [-1,1])for(let i=0;i<=65;i++){
+    let f=side<0?i/65:1-i/65,u=base+(top-base)*f
+    const radius=width*Math.pow(Math.sin(Math.PI*Math.pow(f,.59)),.88)*(1-.35*f)*(1+.055*Math.sin(10*u+t*6+side)+.09*flutter)
+    c.lineTo(center(u)+radius*side,5-H*u)
+   }
+   c.closePath();c.fillStyle=paint;c.fill()
+  }
+  const colors=(...a)=>gradient(0,5,0,5-H,a)
+  c.globalCompositeOperation='lighter'
+  for(let i=12;i>0;i--)plume(24+i*.96,1+i*.005,0,colors('#2548ed0b','#ffaa0011','#ff780011','#f4470006'))
+  c.globalCompositeOperation='source-over'
+  plume(24,1,0,colors('#345bdeaa','#ffab22','#ffbe27','#ff9a0d','#ff670077'))
+  c.globalCompositeOperation='lighter'
+  for(let i=0;i<16;i++)plume(23-i*.73,.99-i*.011,.015+i*.005,colors('#579eff18','#ffca651d','#ffcc7918','#ffbd6717','#ffad3909'))
+  c.globalCompositeOperation='source-over'
+  for(let i=0;i<18;i++)plume(17-i*.63,.35-i*.013,0,colors('#0e142431','#5920091a','#87330900'))
+  c.restore()
+ }
+ wick(lit?fade:Math.exp(-age*1.65))
+ if(!lit&&age<4){
+  c.save();c.globalCompositeOperation='lighter'
+  for(let j=0;j<18;j++){
+   c.beginPath()
+   for(let i=0;i<100;i++){
+    let a=i/100,y=age*76-i*1.55
+    if(y<0)break
+    let x=-3+Math.sin(y*.065+t*2)*y*.13+Math.sin(t*4+a*8+j*.17)*y*.047+j*.14
+    c.lineTo(x,-14-y)
+   }
+   c.strokeStyle='rgba(180,185,202,'+(.024*clamp(1-age/3.5))+')';c.lineWidth=1+j*.35;c.stroke()
+  }
+  c.restore()
+ }
+}
+</script>
+<script>
+let ctx,stream,meter,wave,bins,noise=.003,dose=0,ready=0,timer,press,lock,seq=0
+function show(label,tip,delay=0){
+ clearTimeout(timer);foot.className='';$('span').textContent=label;$('p').textContent=tip
+ $('svg').style.display=lit?'':'none'
+ if(delay)timer=setTimeout(()=>foot.className='hide',delay)
+}
+function stop(){
+ seq++;meter=null;stream?.getTracks().forEach(track=>track.stop());stream=null
+ ctx?.close().catch(()=>{});ctx=null;lock?.release();lock=null;wind=dose=0;btn.disabled=false
+}
+function extinguish(){
+ if(!lit)return
+ lit=false;out=performance.now()/1000;stop();clearTimeout(timer);foot.className='hide'
+ timer=setTimeout(()=>show('重新點燃','生日快樂'),1400)
+}
+async function enable(){
+ if(!lit){lit=true;birth=performance.now()/1000;show('開啟麥克風','許個願，對著手機吹氣');return}
+ if(stream){stop();show('開啟麥克風','長按畫面也能熄滅');return}
+ const n=++seq;btn.disabled=true
+ try{
+  ctx=new (window.AudioContext||window.webkitAudioContext)()
+  const running=ctx.resume()
+  const input=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,autoGainControl:false,noiseSuppression:false}})
+  if(n!==seq){input.getTracks().forEach(t=>t.stop());return}
+  stream=input;await running;if(n!==seq)return
+  meter=ctx.createAnalyser();meter.fftSize=2048;meter.smoothingTimeConstant=.24
+  ctx.createMediaStreamSource(stream).connect(meter)
+  wave=new Float32Array(meter.fftSize);bins=new Float32Array(meter.frequencyBinCount)
+  ready=performance.now()/1000+.55;noise=.003
+  input.getAudioTracks()[0].onended=()=>{if(n===seq)reset()}
+  navigator.wakeLock?.request('screen').then(l=>{if(n===seq)lock=l;else l.release()}).catch(()=>{})
+  show('關閉麥克風','輕吹搖曳，用力吹熄',2200)
+ }catch{if(n===seq){stop();show('重試麥克風','無法收音，長按畫面也能熄滅')}}
+ finally{if(n===seq)btn.disabled=false}
+}
+function reset(){stop();if(lit)show('開啟麥克風','許個願，對著手機吹氣')}
+btn.onclick=enable
+canvas.onpointerdown=()=>{if(lit)press=setTimeout(extinguish,720)}
+canvas.onpointercancel=()=>clearTimeout(press)
+canvas.onpointerleave=()=>clearTimeout(press)
+canvas.onpointerup=()=>{
+ clearTimeout(press)
+ if(!lit){if(performance.now()/1000-out>.65)enable()}
+ else if(stream)show('關閉麥克風','長按畫面也能熄滅',2400)
+ else show('開啟麥克風','長按畫面也能熄滅',3500)
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(press);reset()}})
+addEventListener('pagehide',reset)
+function sense(t,dt){
+ meter.getFloatTimeDomainData(wave);meter.getFloatFrequencyData(bins)
+ let sum=0,low=0,total=0,peak=0
+ for(let x of wave)sum+=x*x
+ const rms=Math.sqrt(sum/wave.length),step=ctx.sampleRate/wave.length
+ for(let i=1;i<bins.length&&i*step<5500;i++){
+  let p=10**(bins[i]/10);total+=p;peak=Math.max(peak,p)
+  if(i*step<175)low+=p
+ }
+ const threshold=Math.max(.038,Math.min(.24,noise*3.4))
+ const gust=rms>threshold&&(low>total*.5||peak<total*.14)&&peak<total*.69
+ wind+=(clamp((rms-noise)/threshold*.74)-wind)*(1-Math.exp(-dt*11))
+ if(t<ready||!gust)noise+=(Math.min(rms,.08)-noise)*dt*(t<ready?5:.55)
+ dose=Math.max(0,dose+(gust&&t>=ready?Math.min(1.6,rms/threshold):-2.2)*dt)
+ if(dose>.37)extinguish()
+}
+function frame(ms){
+ let t=ms/1000,dt=Math.min(.05,t-last);last=t
+ if(meter)sense(t,dt)
+ c.clearRect(-w/scale,-h/scale,2*w/scale,2*h/scale)
+ flame(t,dt);requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></html>
