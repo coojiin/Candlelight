@@ -8,16 +8,11 @@
 <style>
 body{margin:0;background:black;color:#f4d7a1;font:14px -apple-system,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 canvas{position:fixed;inset:0;width:100%;height:100%}
-footer{position:fixed;bottom:calc(8% + env(safe-area-inset-bottom));width:100%;text-align:center;transition:opacity .8s;pointer-events:none}
-button{font:inherit;letter-spacing:.16em;background:linear-gradient(#21170f,#0c0805);color:inherit;border:1px solid #805933;padding:14px 25px;border-radius:40px;display:inline-flex;align-items:center;gap:11px;pointer-events:auto;cursor:pointer}
-svg{width:17px;height:19px}
-p{font-size:12px;color:#ba9d7b;letter-spacing:.12em;margin:16px 0 0}
-.hide{opacity:0}.hide button{pointer-events:none}
 </style>
 <canvas aria-label="生日燭火，長按可吹熄，熄滅後輕點重新點燃"></canvas>
-<footer aria-live="polite"><button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg><span>開啟麥克風</span></button><p>許個願，對著手機吹氣</p></footer>
+
 <script>
-const $=s=>document.querySelector(s),canvas=$('canvas'),c=canvas.getContext('2d'),foot=$('footer'),btn=$('button')
+const $=s=>document.querySelector(s),canvas=$('canvas'),c=canvas.getContext('2d')
 const clamp=x=>Math.min(1,Math.max(0,x)),rand=()=>Math.random()*2-1
 let w,h,scale
 function resize(){
@@ -41,28 +36,63 @@ function gradient(x,y,X,Y,colors){
 function oval(x,y,a,b,color){
  c.fillStyle=color;c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);c.fill()
 }
-// Cache the irregular metallic surface at Retina resolution.
-const wax=document.createElement('canvas');wax.width=240;wax.height=600
+// Gold leaf on a softly rounded lip, with a recessed liquid wax pool.
+const wax=document.createElement('canvas');wax.width=240;wax.height=336
 function castWax(c){
- c.scale(3,3);c.translate(40,16)
- c.fillStyle=gradient(-32,0,32,0,['#492402','#c48222','#ffdc79','#edac36','#b67215','#91500a','#c68621','#ffce5b','#96510a','#371600'])
- c.fillRect(-32,0,64,185)
- for(let i=0;i<19000;i++){
-  c.fillStyle=i%2?'#fff9cb30':'#6c330039';c.fillRect(rand()*32,Math.random()*178,Math.random()*.95,Math.random()*1.3)
+ c.scale(3,3);c.translate(40,0)
+ c.beginPath();c.moveTo(-35,18);c.bezierCurveTo(-35,2,35,3,35,17)
+ c.lineTo(35,112);c.lineTo(-35,112);c.closePath();c.clip()
+ c.fillStyle=gradient(-35,0,35,0,['#462405','#a46716','#ffd985','#ffedac','#e0a042','#ac6514','#8c4808','#b37922','#e6ac48','#ffdb79','#9c5c0c','#482504'])
+ c.fillRect(-35,0,70,112)
+ for(let i=0;i<22000;i++){
+  c.fillStyle=i%2?'#fff9cb38':'#431d0033';c.fillRect(rand()*35,Math.random()*105,Math.random()*.9,Math.random()*.75)
  }
- c.fillStyle=gradient(0,0,0,166,['#0e060000','#13060083','#050100ce','#000000f2','#000'])
- c.fillRect(-33,0,66,185)
+ for(let i=0;i<140;i++){
+  c.fillStyle='#ffe4a00a';c.fillRect(35*rand(),18,rand(),Math.random()*65)
+ }
+ c.fillStyle=gradient(0,21,0,99,['#ffb92c20','#39160066','#140600c5','#070100ee','#000'])
+ c.fillRect(-36,0,72,112)
 }
 castWax(wax.getContext('2d'))
 function candle(power){
- c.save();c.globalAlpha=.055+.945*power
- c.drawImage(wax,-40,1,80,200)
- oval(0,17,32,9,gradient(0,8,0,26,['#ffc456','#fff6b1','#f9b339','#ffdf78']))
- oval(0,16,27,7,gradient(0,9,0,23,['#d7891c','#fff192','#fff9bd','#f9bf4f']))
- oval(0,16,14,3.5,'#dc891d');oval(1,16,12,2.8,'#ffdc6f')
- oval(-6,17,4,.6,'#fffbd5')
+ c.save();c.globalAlpha=.045+.955*power
+ c.drawImage(wax,-40,0,80,112)
+ const lip=new Path2D('M-35 18 C-35 9 -18 10 -10 9 C4 9 32 6 35 17 C35 22 30 23 24 24 C17 25 15 29 6 27 C-13 25 -31 29 -35 18')
+ c.fillStyle=gradient(0,9,0,28,['#faad38','#ffec96','#fffad1','#ffcf60','#da8926'])
+ c.fill(lip)
+ oval(-1,17,28,6.8,gradient(0,10,0,24,['#d37b14','#ffbb37','#ffe282','#fff2b3','#e9a03b']))
+ oval(0,17,22,5.2,gradient(0,12,0,22,['#ac5106','#ffc33f','#ffea8f','#ffcd4f']))
+ oval(1,17,6,1.4,'#b75c0b');oval(2,17,3,1,'#5f2902')
+ oval(-8,19,5,.7,'#fffbd5');oval(12,14,3,.45,'#ffefad')
+ glow(0,20,6,'#fffad9',.55)
  c.restore()
 }
+// Radiance across a slice of the flame. Heated soot and the blue base
+// have separate falloffs. Cache the profile, then advect each row.
+const fire=document.createElement('canvas');fire.width=192;fire.height=360
+function profile(){
+ const g=fire.getContext('2d'),im=g.createImageData(192,360)
+ for(let y=0;y<360;y++){
+  const u=1-y/359
+  const width=.43*Math.pow(Math.sin(Math.PI*Math.pow(u,.57)),.94)*(1-.43*u)
+  for(let x=0;x<192;x++){
+   const r=Math.abs(x-96)/96,d=r-width
+   const gauss=z=>Math.exp(-z*z)
+   const hot=clamp((u-.085+r*.29)*6)*clamp((1.02-u)*6)
+   const inner=1/(1+Math.exp(-39*(u-.29+2.15*(r+.023)**2)))
+   const light=hot*(.055+.945*inner)/(1+Math.exp(65*(d+.01)))
+   const halo=gauss(Math.max(0,d)*10)*hot
+   const blue=gauss((u-.09)*10)*(.84*gauss(d*29)+.28*gauss(d*8))
+   const i=(y*192+x)*4
+   im.data[i]=light*650+halo*88+blue*40
+   im.data[i+1]=light*327+halo*32+blue*91
+   im.data[i+2]=light*212+halo*3+blue*232
+   im.data[i+3]=255
+  }
+ }
+ g.putImageData(im,0,0)
+}
+profile()
 function wick(heat){
  c.lineCap='round';c.strokeStyle=gradient(0,16,0,-13,['#63320c','#160e0d','#241616','#7e2410']);c.lineWidth=3.4
  c.beginPath();c.moveTo(0,16);c.bezierCurveTo(-2,5,3,-6,-3,-14);c.stroke()
@@ -77,7 +107,7 @@ function flame(t,dt){
  const age=t-out,fade=lit?clamp((t-birth)*3.8):clamp(1-age*5.5)
  const power=fade*(.945+flutter*.055-wind*.18)
  const bend=sway+flutter*6+lean+(lit?0:40*(1-fade))
- const H=(132+flutter*14+sway*.5)*(1-wind*.31)*fade
+ const H=(126+flutter*14+sway*.5)*(1-wind*.31)*fade
  c.save();c.globalAlpha=power
  glow(bend*.35,-52,275,'#6c250088',1.17)
  glow(bend*.33,-47,144,'#f85e004f',1.35)
@@ -86,25 +116,17 @@ function flame(t,dt){
  c.restore();candle(power)
  if(H>1){
   c.save();c.globalAlpha=fade
-  const center=u=>bend*u**1.7+Math.sin(u*6+t*3)*u*(1-u)*(7+wind*32)
-  function plume(width,top,base,paint){
-   c.beginPath()
-   for(let side of [-1,1])for(let i=0;i<=65;i++){
-    let f=side<0?i/65:1-i/65,u=base+(top-base)*f
-    const radius=width*Math.pow(Math.sin(Math.PI*Math.pow(f,.59)),.88)*(1-.35*f)*(1+.055*Math.sin(10*u+t*6+side)+.09*flutter)
-    c.lineTo(center(u)+radius*side,5-H*u)
-   }
-   c.closePath();c.fillStyle=paint;c.fill()
+  c.globalCompositeOperation='lighter'
+  const {a:zoom,e:cx,f:cy}=c.getTransform()
+  const rows=Math.ceil(H*zoom)
+  c.resetTransform()
+  for(let i=0;i<rows;i++){
+   const u=1-i/rows
+   const wave=Math.sin(7*u-t*4+flutter)*u*(1-u)
+   const x=bend*u**1.72+wave*(9+wind*23)+u*u*Math.sin(11*u-t*7)*1.2
+   const r=56*(1+.05*Math.sin(10*u-t*5)+.1*flutter-.12*wind)
+   c.drawImage(fire,0,i*360/rows,192,360/rows,cx+(x-r)*zoom,Math.round(cy+6*zoom)-rows+i,2*r*zoom,1)
   }
-  const colors=(...a)=>gradient(0,5,0,5-H,a)
-  c.globalCompositeOperation='lighter'
-  for(let i=12;i>0;i--)plume(24+i*.96,1+i*.005,0,colors('#2548ed0b','#ffaa0011','#ff780011','#f4470006'))
-  c.globalCompositeOperation='source-over'
-  plume(24,1,0,colors('#345bdeaa','#ffab22','#ffbe27','#ff9a0d','#ff670077'))
-  c.globalCompositeOperation='lighter'
-  for(let i=0;i<16;i++)plume(23-i*.73,.99-i*.011,.015+i*.005,colors('#579eff18','#ffca651d','#ffcc7918','#ffbd6717','#ffad3909'))
-  c.globalCompositeOperation='source-over'
-  for(let i=0;i<18;i++)plume(17-i*.63,.35-i*.013,0,colors('#0e142431','#5920091a','#87330900'))
   c.restore()
  }
  wick(lit?fade:Math.exp(-age*1.65))
@@ -125,54 +147,54 @@ function flame(t,dt){
 }
 </script>
 <script>
-let ctx,stream,meter,wave,bins,noise=.003,dose=0,ready=0,timer,press,lock,seq=0
-function show(label,tip,delay=0){
- clearTimeout(timer);foot.className='';$('span').textContent=label;$('p').textContent=tip
- $('svg').style.display=lit?'':'none'
- if(delay)timer=setTimeout(()=>foot.className='hide',delay)
-}
+let ctx,stream,meter,wave,bins,noise=.002,dose=0,ready=0,press,lock,seq=0,pending=false
 function stop(){
- seq++;meter=null;stream?.getTracks().forEach(track=>track.stop());stream=null
- ctx?.close().catch(()=>{});ctx=null;lock?.release();lock=null;wind=dose=0;btn.disabled=false
+ seq++;pending=false;meter=null;stream?.getTracks().forEach(track=>track.stop());stream=null
+ ctx?.close().catch(()=>{});ctx=null;lock?.release();lock=null;wind=dose=0
 }
 function extinguish(){
  if(!lit)return
- lit=false;out=performance.now()/1000;stop();clearTimeout(timer);foot.className='hide'
- timer=setTimeout(()=>show('重新點燃','生日快樂'),1400)
+ lit=false;out=performance.now()/1000;stop()
 }
 async function enable(){
- if(!lit){lit=true;birth=performance.now()/1000;show('開啟麥克風','許個願，對著手機吹氣');return}
- if(stream){stop();show('開啟麥克風','長按畫面也能熄滅');return}
- const n=++seq;btn.disabled=true
+ if(document.hidden||!lit)return
+ if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{})
+ if(stream||pending)return
+ const n=++seq;pending=true
  try{
-  ctx=new (window.AudioContext||window.webkitAudioContext)()
-  const running=ctx.resume()
-  const input=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,autoGainControl:false,noiseSuppression:false}})
+  const capture=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,autoGainControl:false,noiseSuppression:false}})
+  const input=await capture
   if(n!==seq){input.getTracks().forEach(t=>t.stop());return}
-  stream=input;await running;if(n!==seq)return
-  meter=ctx.createAnalyser();meter.fftSize=2048;meter.smoothingTimeConstant=.24
+  stream=input
+  ctx=new (window.AudioContext||window.webkitAudioContext)()
+  meter=ctx.createAnalyser();meter.fftSize=2048;meter.smoothingTimeConstant=.18
   ctx.createMediaStreamSource(stream).connect(meter)
   wave=new Float32Array(meter.fftSize);bins=new Float32Array(meter.frequencyBinCount)
-  ready=performance.now()/1000+.55;noise=.003
-  input.getAudioTracks()[0].onended=()=>{if(n===seq)reset()}
+  ready=performance.now()/1000+.25;noise=.002
+  input.getAudioTracks()[0].onended=()=>{if(n===seq)stop()}
+  ctx.resume().catch(()=>{})
   navigator.wakeLock?.request('screen').then(l=>{if(n===seq)lock=l;else l.release()}).catch(()=>{})
-  show('關閉麥克風','輕吹搖曳，用力吹熄',2200)
- }catch{if(n===seq){stop();show('重試麥克風','無法收音，長按畫面也能熄滅')}}
- finally{if(n===seq)btn.disabled=false}
+ }catch{if(n===seq)stop()}
+ finally{if(n===seq)pending=false}
 }
-function reset(){stop();if(lit)show('開啟麥克風','許個願，對著手機吹氣')}
-btn.onclick=enable
-canvas.onpointerdown=()=>{if(lit)press=setTimeout(extinguish,720)}
-canvas.onpointercancel=()=>clearTimeout(press)
-canvas.onpointerleave=()=>clearTimeout(press)
-canvas.onpointerup=()=>{
+let wasOut=false
+canvas.onpointerdown=e=>{
+ if(!e.isPrimary)return
+ wasOut=!lit
+ if(lit)press=setTimeout(extinguish,720)
+}
+canvas.onpointercancel=canvas.onpointerleave=()=>clearTimeout(press)
+canvas.onpointerup=e=>{
+ if(!e.isPrimary)return
  clearTimeout(press)
- if(!lit){if(performance.now()/1000-out>.65)enable()}
- else if(stream)show('關閉麥克風','長按畫面也能熄滅',2400)
- else show('開啟麥克風','長按畫面也能熄滅',3500)
+ if(wasOut&&!lit){lit=true;birth=performance.now()/1000;lean=0}
+ enable()
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(press);reset()}})
-addEventListener('pagehide',reset)
+function pause(){clearTimeout(press);stop()}
+document.addEventListener('visibilitychange',()=>document.hidden?pause():enable())
+addEventListener('pagehide',pause)
+addEventListener('pageshow',e=>{if(e.persisted)enable()})
+enable()
 function sense(t,dt){
  meter.getFloatTimeDomainData(wave);meter.getFloatFrequencyData(bins)
  let sum=0,low=0,total=0,peak=0
@@ -182,16 +204,17 @@ function sense(t,dt){
   let p=10**(bins[i]/10);total+=p;peak=Math.max(peak,p)
   if(i*step<175)low+=p
  }
- const threshold=Math.max(.038,Math.min(.24,noise*3.4))
- const gust=rms>threshold&&(low>total*.5||peak<total*.14)&&peak<total*.69
- wind+=(clamp((rms-noise)/threshold*.74)-wind)*(1-Math.exp(-dt*11))
- if(t<ready||!gust)noise+=(Math.min(rms,.08)-noise)*dt*(t<ready?5:.55)
- dose=Math.max(0,dose+(gust&&t>=ready?Math.min(1.6,rms/threshold):-2.2)*dt)
- if(dose>.37)extinguish()
+ const threshold=Math.max(.012,Math.min(.09,noise*2.35))
+ const gust=rms>threshold&&(low>total*.38||peak<total*.23)&&peak<total*.69
+ wind+=(clamp((rms-noise)/threshold*.65)-wind)*(1-Math.exp(-dt*11))
+ if(t<ready)noise+=(Math.min(rms,.024)-noise)*dt*4
+ else if(!gust)noise+=(Math.min(rms,noise*1.6,.05)-noise)*dt*.85
+ dose=Math.max(0,dose+(gust&&t>=ready?Math.min(1.55,rms/threshold):-1.55)*dt)
+ if(dose>.19)extinguish()
 }
 function frame(ms){
  let t=ms/1000,dt=Math.min(.05,t-last);last=t
- if(meter)sense(t,dt)
+ if(meter&&ctx.state==="running")sense(t,dt)
  c.clearRect(-w/scale,-h/scale,2*w/scale,2*h/scale)
  flame(t,dt);requestAnimationFrame(frame)
 }
