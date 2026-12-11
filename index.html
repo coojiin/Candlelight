@@ -20,7 +20,7 @@ function resize(){
  const d=Math.min(devicePixelRatio,3)
  canvas.width=w*d;canvas.height=h*d
  scale=Math.min(1.36,w/390,h/630)
- c.setTransform(d*scale,0,0,d*scale,w*d/2,h*d*.535)
+ c.setTransform(d*scale,0,0,d*scale,w*d/2,h*d*.665)
 }
 resize();addEventListener('resize',resize)
 function glow(x,y,r,color,aspect=1){
@@ -36,96 +36,126 @@ function gradient(x,y,X,Y,colors){
 function oval(x,y,a,b,color){
  c.fillStyle=color;c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);c.fill()
 }
-// Gold leaf on a softly rounded lip, with a recessed liquid wax pool.
-const wax=document.createElement('canvas');wax.width=240;wax.height=336
-function castWax(c){
- c.scale(3,3);c.translate(40,0)
- c.beginPath();c.moveTo(-35,18);c.bezierCurveTo(-35,2,35,3,35,17)
- c.lineTo(35,112);c.lineTo(-35,112);c.closePath();c.clip()
- c.fillStyle=gradient(-35,0,35,0,['#462405','#a46716','#ffd985','#ffedac','#e0a042','#ac6514','#8c4808','#b37922','#e6ac48','#ffdb79','#9c5c0c','#482504'])
- c.fillRect(-35,0,70,112)
- for(let i=0;i<22000;i++){
-  c.fillStyle=i%2?'#fff9cb38':'#431d0033';c.fillRect(rand()*35,Math.random()*105,Math.random()*.9,Math.random()*.75)
+const gauss=x=>Math.exp(-x*x)
+const smooth=x=>clamp(x)**2*(3-2*clamp(x))
+// Shade the helical ridges around the cylinder, with a narrow polished band.
+const wax=document.createElement('canvas')
+wax.width=144;wax.height=600
+function castWax(){
+ const g=wax.getContext('2d'),im=g.createImageData(144,600)
+ for(let j=0;j<600;j++)for(let i=0;i<144;i++){
+  const x=(i-72)/3,y=j/3,theta=Math.asin(Math.max(-1,Math.min(1,x/19)))
+  const roll=smooth((y-19)/20)
+  const phase=y*.215+theta*1.43+.72
+  const ridge=Math.cos(phase),slope=Math.sin(phase)
+  const R=18.8+roll*(ridge*1.12-.34)
+  if(Math.abs(x)>R||y<16)continue
+  const normal=theta+.19*slope*roll
+  const gold=.58+.27*Math.cos(normal)-.16*slope*roll+.06*ridge*roll
+  const bevel=gauss((ridge+.85)*6)*roll
+  const groove=roll*gauss((ridge+1)*12)
+  const shine=.57*gauss((normal+.48)*4)+.35*gauss((normal-.85)*6)+.17*gauss((normal+.46)*16)
+  const grain=rand()*.052+rand()*.032
+  const light=(gold+.17*bevel-.25*groove+grain)
+  const attenuation=Math.exp(-Math.pow((y-16)/88,1.5))*smooth((199-y)/80)
+  const hot=gauss((y-18)/17)
+  const k=4*(j*144+i)
+  im.data[k]=attenuation*(249*light+shine*166+hot*106)
+  im.data[k+1]=attenuation*(149*light+shine*161+hot*92+bevel*50)
+  im.data[k+2]=attenuation*(32*light+shine*105+hot*44+bevel*44)
+  im.data[k+3]=255*clamp((R-Math.abs(x))*3)
  }
- for(let i=0;i<140;i++){
-  c.fillStyle='#ffe4a00a';c.fillRect(35*rand(),18,rand(),Math.random()*65)
- }
- c.fillStyle=gradient(0,21,0,99,['#ffb92c20','#39160066','#140600c5','#070100ee','#000'])
- c.fillRect(-36,0,72,112)
+ g.putImageData(im,0,0)
 }
-castWax(wax.getContext('2d'))
-function candle(power){
- c.save();c.globalAlpha=.045+.955*power
- c.drawImage(wax,-40,0,80,112)
- const lip=new Path2D('M-35 18 C-35 9 -18 10 -10 9 C4 9 32 6 35 17 C35 22 30 23 24 24 C17 25 15 29 6 27 C-13 25 -31 29 -35 18')
- c.fillStyle=gradient(0,9,0,28,['#faad38','#ffec96','#fffad1','#ffcf60','#da8926'])
+castWax()
+function candle(power,bend){
+ c.save();c.globalAlpha=.038+.962*power
+ c.drawImage(wax,-24,0,48,200)
+ const lip=new Path2D('M-18.8 17 C-18.8 10 -10 12 -6 11 C0 11 17 8 18.8 16 Q19 22 11 22 Q6 25 -1 23 C-7 21 -18 25 -18.8 17')
+ c.fillStyle=gradient(0,10,0,24,['#ec8d19','#ffdf7e','#ffefa4','#ffcb55','#fba534'])
  c.fill(lip)
- oval(-1,17,28,6.8,gradient(0,10,0,24,['#d37b14','#ffbb37','#ffe282','#fff2b3','#e9a03b']))
- oval(0,17,22,5.2,gradient(0,12,0,22,['#ac5106','#ffc33f','#ffea8f','#ffcd4f']))
- oval(1,17,6,1.4,'#b75c0b');oval(2,17,3,1,'#5f2902')
- oval(-8,19,5,.7,'#fffbd5');oval(12,14,3,.45,'#ffefad')
- glow(0,20,6,'#fffad9',.55)
+ oval(0,16,15,4.4,gradient(0,11,0,21,['#d2770a','#ffb736','#ffda6d','#ffefb8','#e29117']))
+ oval(0,16,10,3,gradient(0,13,0,19,['#c5720a','#ffbd2a','#fff195']))
+ oval(0,17,3,.8,'#9c4a05')
+ oval(3+bend*.045,18,2,.55,'#fffef3')
+ c.globalCompositeOperation='lighter'
+ glow(bend*.09,19,15,'#ffb94474',.59)
  c.restore()
 }
-// Radiance across a slice of the flame. Heated soot and the blue base
-// have separate falloffs. Cache the profile, then advect each row.
-const fire=document.createElement('canvas');fire.width=192;fire.height=360
+// Integrate emission through the hollow inner cone, hot soot and blue shell.
+// Precompute optical cross sections so the frame loop only moves hot gas.
+const fire=document.createElement('canvas');fire.width=192;fire.height=480
 function profile(){
- const g=fire.getContext('2d'),im=g.createImageData(192,360)
- for(let y=0;y<360;y++){
-  const u=1-y/359
-  const width=.43*Math.pow(Math.sin(Math.PI*Math.pow(u,.57)),.94)*(1-.43*u)
+ const g=fire.getContext('2d'),im=g.createImageData(192,480)
+ for(let y=0;y<480;y++){
+  const u=1-y/479
+  const width=.46*Math.sin(Math.PI*u**.55)**.91*(1-.4*u)
+  const blueZone=gauss((u-.081)/.081)*smooth(u/.038)
   for(let x=0;x<192;x++){
-   const r=Math.abs(x-96)/96,d=r-width
-   const gauss=z=>Math.exp(-z*z)
-   const hot=clamp((u-.085+r*.29)*6)*clamp((1.02-u)*6)
-   const inner=1/(1+Math.exp(-39*(u-.29+2.15*(r+.023)**2)))
-   const light=hot*(.055+.945*inner)/(1+Math.exp(65*(d+.01)))
-   const halo=gauss(Math.max(0,d)*10)*hot
-   const blue=gauss((u-.09)*10)*(.84*gauss(d*29)+.28*gauss(d*8))
-   const i=(y*192+x)*4
-   im.data[i]=light*650+halo*88+blue*40
-   im.data[i+1]=light*327+halo*32+blue*91
-   im.data[i+2]=light*212+halo*3+blue*232
-   im.data[i+3]=255
+   const r=Math.abs(x-96)/96
+   let heat=0,blue=0
+   for(let j=0;j<28;j++){
+    const rho=Math.sqrt(r*r+(j*.019)**2)
+    const d=rho-width
+    const hot=smooth((u-.082+rho*.14)/.117)*smooth((u-.39+rho*rho*2.28+.08)/.158)
+    heat+=hot*smooth((.022-d)/.067)*(.53+.88*gauss((d+.046)/.058))
+    blue+=blueZone*gauss(d/.033)
+   }
+   const flux=heat*.165*(1+.5*u)*(.14+.86*smooth((u-.16+1.95*r*r)/.145))
+   const bloom=gauss(Math.max(0,r-width)*9)*smooth(u/.32)*smooth((1-u)/.18)
+   const k=4*(y*192+x)
+   im.data[k]=255*(1-Math.exp(-flux*2.85))+bloom*45+blue*4
+   im.data[k+1]=248*(1-Math.exp(-flux*.95))+bloom*8+blue*9
+   im.data[k+2]=240*(1-Math.exp(-flux*.63))**1.65+blue*22
+   im.data[k+3]=255
   }
  }
  g.putImageData(im,0,0)
 }
 profile()
 function wick(heat){
- c.lineCap='round';c.strokeStyle=gradient(0,16,0,-13,['#63320c','#160e0d','#241616','#7e2410']);c.lineWidth=3.4
- c.beginPath();c.moveTo(0,16);c.bezierCurveTo(-2,5,3,-6,-3,-14);c.stroke()
- c.save();c.globalAlpha=heat;glow(-3,-13,9,'#ff5300');oval(-3,-14,1.7,2.6,'#ffbc39');c.restore()
+ c.lineCap='round';c.strokeStyle=gradient(0,16,0,-13,['#63320c','#160e0d','#241616','#7e2410']);c.lineWidth=2.8
+ c.beginPath();c.moveTo(0,16);c.bezierCurveTo(-1,6,4,-7,-3,-14);c.stroke()
+ c.save();c.globalAlpha=heat;glow(-3,-13,9,'#ff5300');oval(-3,-14,1.45,2.1,'#ff8728');oval(-3.6,-14.7,.7,.9,'#ffe69a');c.restore()
 }
 // Smooth random acceleration and delayed motion along the plume.
 let sway=0,v=0,flutter=0,wind=0,lean=0,lit=true,out=0,last=0,birth=-2
+const trail=new Float32Array(32)
+let phase=0,pulse=0
 function flame(t,dt){
+ pulse+=(rand()-pulse)*(1-Math.exp(-dt*7))
+ phase+=dt*(5+pulse*3+wind*8)
+ for(let k=31;k>0;k--)trail[k]+=(trail[k-1]-trail[k])*Math.min(.98,dt*47)
+ trail[0]=pulse*13+flutter*5
  v+=(rand()*310*Math.sqrt(dt)-sway*49*dt);v*=Math.exp(-8*dt);sway+=v*dt
  flutter+=(rand()-flutter)*(1-Math.exp(-dt*14))
  lean+=(wind*(51+rand()*32)-lean)*(1-Math.exp(-dt*12))
  const age=t-out,fade=lit?clamp((t-birth)*3.8):clamp(1-age*5.5)
  const power=fade*(.945+flutter*.055-wind*.18)
- const bend=sway+flutter*6+lean+(lit?0:40*(1-fade))
- const H=(126+flutter*14+sway*.5)*(1-wind*.31)*fade
+ const bend=sway*1.4+flutter*5+lean+(lit?0:40*(1-fade))
+ const H=(156+flutter*15+pulse*21+sway*.5)*(1-wind*.31)*fade
  c.save();c.globalAlpha=power
- glow(bend*.35,-52,275,'#6c250088',1.17)
- glow(bend*.33,-47,144,'#f85e004f',1.35)
- glow(bend*.27,-40,69,'#ff8b0077',1.6)
- glow(0,8,55,'#ffb12869')
- c.restore();candle(power)
+ glow(bend*.42,-63,346,'#68210595',1.05)
+ glow(bend*.33,-64,186,'#c0440051',1.31)
+ glow(bend*.34,-65,92,'#ed67003f',1.48)
+ c.globalCompositeOperation='lighter'
+ glow(bend*.24,-48,66,'#fe85002b',1.8)
+ glow(0,10,45,'#ff962139')
+ c.restore();candle(power,bend)
  if(H>1){
-  c.save();c.globalAlpha=fade
+  c.save();c.globalAlpha=fade*(.97+.03*pulse)
   c.globalCompositeOperation='lighter'
   const {a:zoom,e:cx,f:cy}=c.getTransform()
   const rows=Math.ceil(H*zoom)
   c.resetTransform()
   for(let i=0;i<rows;i++){
    const u=1-i/rows
-   const wave=Math.sin(7*u-t*4+flutter)*u*(1-u)
-   const x=bend*u**1.72+wave*(9+wind*23)+u*u*Math.sin(11*u-t*7)*1.2
-   const r=56*(1+.05*Math.sin(10*u-t*5)+.1*flutter-.12*wind)
-   c.drawImage(fire,0,i*360/rows,192,360/rows,cx+(x-r)*zoom,Math.round(cy+6*zoom)-rows+i,2*r*zoom,1)
+   const j=u*17,k=Math.floor(j)
+   const flow=trail[k]+(trail[k+1]-trail[k])*(j-k)
+   const wave=Math.sin(8*u-phase+flow*.15)*u*(1-u)
+   const x=bend*u**1.75+wave*(11+wind*30)+flow*u*1.45+u*u*Math.sin(14*u-phase*1.7)*1.6
+   const r=62*(1+.043*Math.sin(10*u-phase)+.015*flow-.1*pulse-.1*wind)
+   c.drawImage(fire,0,i*480/rows,192,480/rows,cx+(x-r)*zoom,Math.round(cy+6*zoom)-rows+i,2*r*zoom,1)
   }
   c.restore()
  }
